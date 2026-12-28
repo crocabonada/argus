@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Secrets i config local — MAI al repo
+.env
+
+# Objectius autoritzats (locals, no es pugen)
+targets/authorized.txt
+
+# Sortides generades
+out/

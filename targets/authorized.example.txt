@@ -1,0 +1,8 @@
+# Objectius AUTORITZATS per a l'escaneig actiu.
+# Copia aquest fitxer a targets/authorized.txt (que NO es puja al repo) i
+# posa-hi, un per línia, només dominis o IP teus o amb permís explícit (CTF,
+# labs propis). ARGUS refusarà l'escaneig actiu de qualsevol objectiu que no
+# estigui en aquesta llista.
+#
+# exemple.com
+# 10.10.10.10
