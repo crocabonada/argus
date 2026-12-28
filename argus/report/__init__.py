@@ -15,10 +15,31 @@ def save(result, outdir="out"):
     return base + ".json", base + ".md"
 
 
+def _cell(text):
+    return str(text).replace("|", "\\|").replace("\n", " ")
+
+
 def render_md(result):
     lines = [f"# Informe de recon — {result['target']}", "",
+             f"Data: {result['timestamp']} · Abast: {result['scope']}", "",
              "## Resum", result.get("summary", ""), "",
-             "## Dades recollides"]
+             "## Troballes"]
+    if result["findings"]:
+        lines += ["| Severitat | Troballa | Evidència | Per què importa |",
+                  "|---|---|---|---|"]
+        lines += [f"| {f['severity']} | {_cell(f['title'])} | {_cell(f['value'])} | {_cell(f['note'])} |"
+                  for f in result["findings"]]
+    else:
+        lines.append("Cap troballa amb les comprovacions fetes.")
+
+    pendents = [f"- {o['tool']} ({k}): {v}" for o in result["observations"]
+                for k, v in o.get("errors", {}).items()]
+    pendents += [f"- {o['tool']}: {o['tool_error']}" for o in result["observations"]
+                 if "tool_error" in o]
+    if pendents:
+        lines += ["", "## No s'ha pogut comprovar", *pendents]
+
+    lines += ["", "## Dades recollides"]
     for obs in result["observations"]:
         lines += [f"### {obs.get('tool')}", "```json",
                   json.dumps(obs, ensure_ascii=False, indent=2), "```", ""]
