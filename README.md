@@ -4,7 +4,7 @@ Agent d'enumeració amb IA. Donat un objectiu (domini o IP autoritzada), **raona
 
 Forma part d'un projecte més gran (un agent que fa pentests de forma autònoma); ARGUS n'és el **mòdul d'enumeració**.
 
-> Estat: **en desenvolupament** (Capa 0 — MVP: recon passiu d'un domini). Vegeu [SPEC.md](SPEC.md) per a l'arquitectura i el pla.
+> Estat: **en desenvolupament** (Capa 1: el recon actiu només s'ha provat amb màquines simulades). Vegeu [SPEC.md](SPEC.md) per a l'arquitectura i el pla.
 
 ## Instal·lació
 
@@ -23,14 +23,23 @@ GEMINI_API_KEY=...
 ## Ús
 
 ```bash
-python cli.py exemple.com
+python cli.py exemple.com             # recon passiu d'un domini
+python cli.py 10.10.10.10 --active    # recon actiu d'una IP autoritzada
 ```
 
-L'escaneig actiu (`--active`, IP i nmap) arribarà a la Capa 1.
+### Recon actiu
+
+nmap i curl s'executen en una Kali per SSH, no al teu equip. Cal:
+
+1. Accés SSH a la Kali amb clau (sense contrasenya). No fa falta `sudo`.
+2. Afegir a `.env` `ARGUS_SSH_HOST=usuari@127.0.0.1` i `ARGUS_SSH_PORT=2222`.
+3. Copiar `targets/authorized.example.txt` a `targets/authorized.txt` i posar-hi la IP, una per línia.
+
+Si la IP no és a la llista, ARGUS no envia cap ordre. L'LLM només pot triar una eina i ports que ja s'han vist oberts; el codi valida la tria i construeix l'ordre. No es segueixen redireccions web.
 
 ## Què fa
 
-1. L'LLM tria la següent eina segons el que ja s'ha trobat: `dns`, `http_fingerprint` o `email_auth`.
+1. L'LLM tria la següent eina segons el que ja s'ha trobat. Passives: `dns`, `http_fingerprint` i `email_auth`. Actives: `port_scan`, `service_scan` i `http_port`. Si la tria no és vàlida, decideix una regla fixa, i l'informe indica qui ha decidit cada pas.
 2. Regles fixes ([argus/findings.py](argus/findings.py)) converteixen les dades en troballes `high`, `medium`, `low` o `info`. La severitat no la decideix l'LLM.
 3. L'LLM redacta el resum i els propers passos.
 
@@ -44,6 +53,8 @@ El recon "passiu" consulta el DNS públic i fa una visita web normal a l'objecti
 python tests/test_brain.py
 python tests/test_findings.py
 python tests/test_llm.py
+python tests/test_active.py             # màquines simulades
+python tests/test_active.py --gemini    # el mateix laboratori, amb decisions de Gemini
 ```
 
 ## ⚠️ Avís legal

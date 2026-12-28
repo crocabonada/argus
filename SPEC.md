@@ -20,13 +20,14 @@ argus/
   brain/            # orquestrador: bucle plan -> act -> observe -> decide, estat, memòria, checkpoints
   llm/              # capa agnòstica (avui: gemini)
   tools/            # wrappers d'eines: input -> output estructurat (dict). Una funció per eina.
+  scope.py          # comprova targets/authorized.txt abans de cada ordre activa
   findings.py       # regles fixes: observacions -> troballes amb severitat
   report/           # genera JSON + informe Markdown
   targets/          # fitxer d'objectius AUTORITZATS per a l'escaneig actiu
 ```
 - **brain:** el bucle. L'LLM rep l'estat (què s'ha trobat) i decideix la propera acció d'una llista d'eines disponibles. Para quan no hi ha més passos útils o arriba a un límit.
 - **tools (MVP passiu):** `dns` (registres A/MX/NS/TXT), `whois`, `subdomains` (fonts públiques), `http_fingerprint` (capçaleres, tecnologies), `email_auth` (SPF/DMARC) → **reaprofitar la lògica de `ESCANER/escaner.py`**.
-- **tools (capa 1, actiu):** `nmap` (ports/serveis/versions) via subprocess.
+- **tools (capa 1, actiu):** `port_scan`, `service_scan` i `http_port`, amb nmap i curl dins la Kali per SSH. El bucle i la clau de l'LLM queden fora de la VM.
 
 ## 4. Contracte de sortida (JSON)
 ```json
@@ -41,7 +42,7 @@ argus/
   "observations": ["<sortida crua de cada eina>"]
 }
 ```
-La Capa 1 hi afegirà `services` (port, protocol, servei i versió).
+També inclou `services` (port, protocol, servei, versió) i `steps` (eina, arguments, motiu i qui ho ha decidit: `IA` o `regla`).
 
 ## 5. Regles de contenció i legal (dures)
 - **Passiu:** contra qualsevol objectiu (només info pública).
