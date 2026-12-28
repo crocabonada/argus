@@ -50,7 +50,8 @@ def _http(obs):
         return
     headers = obs["headers"]
     csp = headers.get("Content-Security-Policy", "")
-    if url.startswith("https://") and "Strict-Transport-Security" not in headers:
+    # HSTS no s'aplica a adreces IP, que és el que mira http_port
+    if obs["tool"] != "http_port" and url.startswith("https://") and "Strict-Transport-Security" not in headers:
         yield "low", "Falta HSTS", url, "El navegador no queda obligat a usar HTTPS."
     if "X-Frame-Options" not in headers and "frame-ancestors" not in csp:
         yield "low", "Sense protecció contra clickjacking", url, \
@@ -64,7 +65,27 @@ def _http(obs):
                 "Facilita buscar vulnerabilitats conegudes d'aquesta versió."
 
 
-RULES = {"email_auth": _email, "http_fingerprint": _http}
+_DB = ("low", "Base de dades accessible per xarxa", "Hauria d'acceptar només connexions internes.")
+_RSH = ("medium", "Accés remot antic sense xifrar", "Els serveis r* confien en l'adreça d'origen i no xifren.")
+RISKY = {
+    "bindshell": ("high", "Consola remota oberta", "Dona accés al sistema sense autenticació."),
+    "telnet": ("medium", "Telnet actiu", "Les credencials viatgen sense xifrar."),
+    "login": _RSH, "shell": _RSH, "exec": _RSH,
+    "ftp": ("low", "FTP sense xifrar", "Les credencials poden viatjar sense xifrar."),
+    "vnc": ("low", "VNC accessible per xarxa", "Escriptori remot exposat."),
+    "mysql": _DB, "postgresql": _DB, "redis": _DB, "mongodb": _DB, "ms-sql-s": _DB,
+}
+
+
+def _services(obs):
+    for s in obs["services"]:
+        # Sense confirmar, nmap només suposa el servei pel número de port.
+        if s["confirmed"] and not s["tls"] and s["service"] in RISKY:
+            severity, title, note = RISKY[s["service"]]
+            yield severity, title, f"{s['port']}/{s['proto']} {s['version'] or s['service']}", note
+
+
+RULES = {"email_auth": _email, "http_fingerprint": _http, "http_port": _http, "service_scan": _services}
 
 
 def extract(observations):

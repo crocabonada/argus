@@ -13,7 +13,7 @@ class LLMError(Exception):
     """L'LLM no ha respost bé (quota, caiguda, resposta buida o bloquejada)."""
 
 
-def _load_env(path=".env"):
+def load_env(path=".env"):
     global _ENV_LOADED
     if _ENV_LOADED or not os.path.exists(path):
         _ENV_LOADED = True
@@ -28,7 +28,7 @@ def _load_env(path=".env"):
 
 def ask(prompt, provider=None):
     """Envia un prompt que demana JSON i retorna el text de resposta."""
-    _load_env()
+    load_env()
     provider = provider or os.environ.get("ARGUS_LLM_PROVIDER", "gemini")
     if provider == "gemini":
         return _gemini(prompt)

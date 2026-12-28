@@ -32,6 +32,15 @@ def render_md(result):
     else:
         lines.append("Cap troballa amb les comprovacions fetes.")
 
+    if result["services"]:
+        lines += ["", "## Serveis", "| Port | Servei | Versió |", "|---|---|---|"]
+        lines += [f"| {s['port']}/{s['proto']} | {_cell(s['service'])}{'' if s['confirmed'] else ' (sense confirmar)'} | {_cell(s['version'])} |"
+                  for s in result["services"]]
+
+    lines += ["", "## Camí seguit", "| Pas | Eina | Paràmetres | Qui ho decideix | Motiu |", "|---|---|---|---|---|"]
+    lines += [f"| {i} | {s['eina']} | {_cell(json.dumps(s['args'], ensure_ascii=False))} | {s['origen']} | {_cell(s['motiu'])} |"
+              for i, s in enumerate(result["steps"], 1)]
+
     pendents = [f"- {o['tool']} ({k}): {v}" for o in result["observations"]
                 for k, v in o.get("errors", {}).items()]
     pendents += [f"- {o['tool']}: {o['tool_error']}" for o in result["observations"]
