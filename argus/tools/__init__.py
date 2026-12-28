@@ -1,56 +1,81 @@
-"""Eines de recon passiu (Capa 0). Cada eina: target (domini) -> dict."""
+"""Eines de recon passiu. Cada eina: target (domini) -> dict.
+
+Regla: "no existeix" i "no s'ha pogut comprovar" són coses diferents. Un error
+de xarxa va al camp d'errors, mai es presenta com una mancança de l'objectiu.
+"""
 import re
 import dns.resolver
 import requests
 
 
+def _resolve(name, rtype):
+    """Retorna (registres, error). ([], None) = comprovat i no n'hi ha."""
+    try:
+        ans = dns.resolver.resolve(name, rtype, lifetime=10)
+    except dns.resolver.NoAnswer:
+        return [], None
+    except Exception as e:
+        return [], type(e).__name__
+    if rtype == "TXT":  # un TXT llarg arriba partit en trossos: s'han d'unir
+        return [b"".join(r.strings).decode("utf-8", "replace") for r in ans], None
+    return [r.to_text() for r in ans], None
+
+
 def dns_records(target):
-    out = {}
+    records, errors = {}, {}
     for rtype in ("A", "MX", "NS", "TXT"):
-        try:
-            ans = dns.resolver.resolve(target, rtype, lifetime=10)
-            out[rtype] = [r.to_text() for r in ans]
-        except Exception:
-            out[rtype] = []
-    return {"tool": "dns", "target": target, "records": out}
+        records[rtype], err = _resolve(target, rtype)
+        if err:
+            errors[rtype] = err
+    return {"tool": "dns", "target": target, "records": records, "errors": errors}
 
 
 def http_fingerprint(target):
-    res = {"tool": "http_fingerprint", "target": target}
+    res = {"tool": "http_fingerprint", "target": target, "errors": {}}
     for scheme in ("https", "http"):
         try:
             r = requests.get(f"{scheme}://{target}", timeout=10, allow_redirects=True)
-            res["url"] = r.url
-            res["status"] = r.status_code
-            interessants = ("Server", "X-Powered-By", "Via", "X-Frame-Options",
-                            "Strict-Transport-Security", "Content-Security-Policy")
-            res["headers"] = {k: r.headers[k] for k in interessants if k in r.headers}
-            m = re.search(r"<title[^>]*>(.*?)</title>", r.text, re.I | re.S)
-            res["title"] = m.group(1).strip()[:120] if m else ""
-            return res
         except Exception as e:
-            res["error"] = type(e).__name__
+            res["errors"][scheme] = type(e).__name__
+            continue
+        res["url"] = r.url
+        res["status"] = r.status_code
+        if r.status_code >= 400:  # pàgina d'error: les capçaleres no són representatives
+            res["errors"]["capçaleres"] = f"HTTP {r.status_code}"
+        interessants = ("Server", "X-Powered-By", "Via", "X-Frame-Options",
+                        "Strict-Transport-Security", "Content-Security-Policy")
+        res["headers"] = {k: r.headers[k] for k in interessants if k in r.headers}
+        m = re.search(r"<title[^>]*>(.*?)</title>", r.text, re.I | re.S)
+        res["title"] = m.group(1).strip()[:120] if m else ""
+        break
     return res
 
 
 def email_auth(target):
-    res = {"tool": "email_auth", "target": target, "spf": None, "dmarc": None}
-    try:
-        for r in dns.resolver.resolve(target, "TXT", lifetime=10):
-            txt = r.to_text().strip('"')
-            if txt.startswith("v=spf1"):
-                res["spf"] = txt
-    except Exception:
-        pass
-    try:
-        for r in dns.resolver.resolve("_dmarc." + target, "TXT", lifetime=10):
-            txt = r.to_text().strip('"')
-            if txt.startswith("v=DMARC1"):
-                res["dmarc"] = txt
-    except Exception:
-        pass
-    res["te_spf"] = bool(res["spf"])
-    res["te_dmarc"] = bool(res["dmarc"])
+    res = {"tool": "email_auth", "target": target, "spf": None, "dmarc": None,
+           "dmarc_domain": None, "errors": {}}
+
+    txts, err = _resolve(target, "TXT")
+    if err:
+        res["errors"]["spf"] = err
+    res["spf"] = next((t for t in txts if t.lower().startswith("v=spf1")), None)
+
+    # Un subdomini hereta el DMARC del domini pare: cal pujar abans de dir que no n'hi ha.
+    labels = target.split(".")
+    for i in range(len(labels) - 1):
+        domain = ".".join(labels[i:])
+        txts, err = _resolve("_dmarc." + domain, "TXT")
+        if err and err != "NXDOMAIN":  # aquí NXDOMAIN vol dir "no publicat"
+            res["errors"]["dmarc"] = err
+            break
+        res["dmarc"] = next((t for t in txts if t.lower().startswith("v=dmarc1")), None)
+        if res["dmarc"]:
+            res["dmarc_domain"] = domain
+            break
+
+    # True / False / None (None = no s'ha pogut comprovar)
+    res["te_spf"] = None if "spf" in res["errors"] else bool(res["spf"])
+    res["te_dmarc"] = None if "dmarc" in res["errors"] else bool(res["dmarc"])
     return res
 
 
