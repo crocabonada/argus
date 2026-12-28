@@ -30,6 +30,19 @@ def dns_records(target):
     return {"tool": "dns", "target": target, "records": records, "errors": errors}
 
 
+def page_info(status, headers, html):
+    """Part comuna d'una resposta HTTP, vingui d'on vingui. headers: sense majúscules."""
+    interessants = ("Server", "X-Powered-By", "Via", "X-Frame-Options",
+                    "Strict-Transport-Security", "Content-Security-Policy")
+    m = re.search(r"<title[^>]*>(.*?)</title>", html, re.I | re.S)
+    res = {"status": status,
+           "headers": {k: headers[k] for k in interessants if k in headers},
+           "title": m.group(1).strip()[:120] if m else ""}
+    if status >= 400:  # pàgina d'error: les capçaleres no són representatives
+        res["errors"] = {"capçaleres": f"HTTP {status}"}
+    return res
+
+
 def http_fingerprint(target):
     res = {"tool": "http_fingerprint", "target": target, "errors": {}}
     for scheme in ("https", "http"):
@@ -39,14 +52,9 @@ def http_fingerprint(target):
             res["errors"][scheme] = type(e).__name__
             continue
         res["url"] = r.url
-        res["status"] = r.status_code
-        if r.status_code >= 400:  # pàgina d'error: les capçaleres no són representatives
-            res["errors"]["capçaleres"] = f"HTTP {r.status_code}"
-        interessants = ("Server", "X-Powered-By", "Via", "X-Frame-Options",
-                        "Strict-Transport-Security", "Content-Security-Policy")
-        res["headers"] = {k: r.headers[k] for k in interessants if k in r.headers}
-        m = re.search(r"<title[^>]*>(.*?)</title>", r.text, re.I | re.S)
-        res["title"] = m.group(1).strip()[:120] if m else ""
+        info = page_info(r.status_code, r.headers, r.text)
+        res["errors"].update(info.pop("errors", {}))
+        res.update(info)
         break
     return res
 
@@ -87,3 +95,9 @@ TOOLS = {
     "email_auth": {"fn": email_auth,
                    "desc": "Comprova SPF i DMARC (protecció contra suplantació de correu)."},
 }
+
+
+def default_step(steps, observations):
+    """Pas per defecte: la primera eina que encara no s'ha usat."""
+    used = {s["eina"] for s in steps}
+    return next(((n, {}) for n in TOOLS if n not in used), None)
