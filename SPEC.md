@@ -1,6 +1,6 @@
 # ARGUS — Agent d'enumeració amb IA (spec v0)
 
-> Projecte **solo**. Pràctica del màster (Evolve), entrega **31/01/2027** via Google Classroom. API: **Anthropic (Claude)**. Repo: **públic**.
+> Projecte **solo**. Pràctica del màster (Evolve), entrega **31/01/2027** via Google Classroom. API: **Gemini**. Repo: **públic**.
 
 ## 1. Què és
 Un agent que, donat un objectiu (**domini** o **IP autoritzada**), fa recon **raonant**: planifica, executa una eina, **llegeix el resultat, decideix el següent pas**, evita rabbit holes i entrega un **informe prioritzat**. No és "un script amb IA a sobre": és **una IA que fa recon**.
@@ -10,7 +10,7 @@ Un agent que, donat un objectiu (**domini** o **IP autoritzada**), fa recon **ra
 ## 2. Principi de disseny (el que no es negocia)
 - **El valor és el CERVELL** (orquestrador LLM), no les eines. Les eines ja existeixen (nmap, dns...); la gràcia és qui les coordina i raona.
 - **Interfície neta:** entrada = objectiu → sortida = **JSON estructurat + informe Markdown**. Així demà s'endolla a l'orquestrador final sense reescriure'l.
-- **LLM agnòstic:** capa fina; proveïdor via variable d'entorn (`anthropic` | `openai` | `ollama`). Desenvolupem contra API; Ollama queda com a opció local/privada.
+- **LLM agnòstic:** capa fina; proveïdor via variable d'entorn. Avui només hi ha `gemini`; Anthropic i Ollama són opcions futures.
 - **Entrega per capes:** sempre hi ha una versió que corre. L'ambició va a la profunditat (el raonament), no a l'amplada (afegir 15 fonts).
 
 ## 3. Arquitectura
@@ -18,8 +18,9 @@ Un agent que, donat un objectiu (**domini** o **IP autoritzada**), fa recon **ra
 argus/
   cli.py            # punt d'entrada (CLI)
   brain/            # orquestrador: bucle plan -> act -> observe -> decide, estat, memòria, checkpoints
-  llm/              # capa agnòstica (anthropic|openai|ollama via env)
+  llm/              # capa agnòstica (avui: gemini)
   tools/            # wrappers d'eines: input -> output estructurat (dict). Una funció per eina.
+  findings.py       # regles fixes: observacions -> troballes amb severitat
   report/           # genera JSON + informe Markdown
   targets/          # fitxer d'objectius AUTORITZATS per a l'escaneig actiu
 ```
@@ -33,12 +34,14 @@ argus/
   "target": "exemple.com",
   "timestamp": "2027-01-05T12:00:00Z",
   "scope": "passive",
-  "findings": [{"type": "dns", "value": "...", "source": "dns", "severity": "info", "note": "..."}],
-  "services": [{"port": 80, "proto": "tcp", "service": "http", "version": "nginx 1.24"}],
+  "findings": [{"severity": "medium", "title": "Sense DMARC", "value": "...", "note": "...", "source": "email_auth"}],
   "summary": "<text raonat per l'LLM>",
-  "next_steps": ["<suggeriment de l'LLM>"]
+  "next_steps": ["<suggeriment de l'LLM>"],
+  "llm_error": null,
+  "observations": ["<sortida crua de cada eina>"]
 }
 ```
+La Capa 1 hi afegirà `services` (port, protocol, servei i versió).
 
 ## 5. Regles de contenció i legal (dures)
 - **Passiu:** contra qualsevol objectiu (només info pública).
@@ -56,12 +59,12 @@ argus/
 | **Final** | Docs (informe + README) + **vídeo demo** | abans 31 gen |
 
 ## 7. Stack
-Python 3.12. Llibreries previstes: `dnspython`, `python-whois`, `requests`, `python-nmap`/subprocess, `rich` (CLI), SDK d'`anthropic` (o `openai`). Ollama via HTTP (`http://localhost:11434`).
+Python 3.12, `dnspython` i `requests`. Gemini es crida per REST, sense SDK. La resta de llibreries s'afegiran quan una eina les necessiti.
 
 ## 8. Lliurables de la pràctica
 ZIP (codi + instruccions) · repo GitHub · informe de documentació (idea, objectius, tecnologies, ús) · vídeo demo. Desplegament opcional.
 
 ## 9. Decisions tancades
 - Nom: **ARGUS**.
-- API: **Anthropic (Claude)**.
+- API: **Gemini** (nivell gratuït), àlies `gemini-flash-lite-latest`.
 - Repo GitHub: **públic** (mateix compte que ctf-writeups; claus sempre fora del repo).
