@@ -1,10 +1,16 @@
 """Capa LLM agnòstica. Capa 0: Gemini via REST (només stdlib)."""
 import os
 import json
+import time
 import urllib.request
 import urllib.error
 
 _ENV_LOADED = False
+RETRY_WAITS = (2, 6)  # segons d'espera abans de cada reintent
+
+
+class LLMError(Exception):
+    """L'LLM no ha respost bé (quota, caiguda, resposta buida o bloquejada)."""
 
 
 def _load_env(path=".env"):
@@ -21,7 +27,7 @@ def _load_env(path=".env"):
 
 
 def ask(prompt, provider=None):
-    """Envia un prompt a l'LLM i retorna el text de resposta."""
+    """Envia un prompt que demana JSON i retorna el text de resposta."""
     _load_env()
     provider = provider or os.environ.get("ARGUS_LLM_PROVIDER", "gemini")
     if provider == "gemini":
@@ -34,11 +40,27 @@ def _gemini(prompt, model="gemini-flash-lite-latest"):
     if not key:
         raise RuntimeError("Falta GEMINI_API_KEY (posa-la a .env)")
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-    body = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode("utf-8")
+    body = json.dumps({
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {"responseMimeType": "application/json"},
+    }).encode("utf-8")
     req = urllib.request.Request(
         url, data=body,
         headers={"x-goog-api-key": key, "Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(req, timeout=60) as r:
-        data = json.load(r)
-    return data["candidates"][0]["content"]["parts"][0]["text"]
+    for wait in (*RETRY_WAITS, None):
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                data = json.load(r)
+            # Gemini pot partir una mateixa resposta en diversos trossos
+            parts = data["candidates"][0]["content"]["parts"]
+            return "".join(p["text"] for p in parts if "text" in p and not p.get("thought"))
+        except urllib.error.HTTPError as e:
+            error, transitori = f"HTTP {e.code}", e.code == 429 or e.code >= 500
+        except OSError as e:  # inclou URLError i timeouts
+            error, transitori = type(e).__name__, True
+        except (KeyError, IndexError, ValueError):
+            error, transitori = "resposta buida o no vàlida", False
+        if not transitori or wait is None:
+            raise LLMError(f"Gemini: {error}")
+        time.sleep(wait)
