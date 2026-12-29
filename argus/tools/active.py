@@ -119,7 +119,10 @@ def check_service_scan(args, observations):
     ports = args.get("ports")
     if not isinstance(ports, list) or not 1 <= len(ports) <= MAX_PORTS:
         raise ValueError(f"ports ha de ser una llista d'1 a {MAX_PORTS} ports")
-    return {"ports": sorted({_check_port(p, observations) for p in ports})}
+    pending = {_check_port(p, observations) for p in ports} - set(_services(observations))
+    if not pending:
+        raise ValueError("aquests ports ja s'han escanejat; repetir-ho dona el mateix resultat")
+    return {"ports": sorted(pending)}
 
 
 def check_http_port(args, observations):
@@ -140,6 +143,14 @@ TOOLS = {
 }
 
 
+def before_end(steps):
+    """Pas obligatori abans d'acabar: sense mirar tots els ports, el recon és incomplet."""
+    full = {"abast": "tots"}
+    if any(s["eina"] == "port_scan" and s["args"] == full for s in steps):
+        return None
+    return "port_scan", full
+
+
 def default_step(steps, observations):
     """Pas per defecte si l'LLM falla o proposa una cosa no vàlida."""
     used = {s["eina"] for s in steps}
@@ -153,4 +164,4 @@ def default_step(steps, observations):
     for port, s in sorted(_services(observations).items()):
         if s["service"].startswith("http") and port not in seen:
             return "http_port", check_http_port({"port": port}, observations)
-    return None
+    return before_end(steps)

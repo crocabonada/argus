@@ -45,6 +45,8 @@ def render_md(result):
                 for k, v in o.get("errors", {}).items()]
     pendents += [f"- {o['tool']}: {o['tool_error']}" for o in result["observations"]
                  if "tool_error" in o]
+    if result["stopped"]:
+        pendents.append(f"- Recon aturat abans d'acabar: {result['stopped']}")
     if pendents:
         lines += ["", "## No s'ha pogut comprovar", *pendents]
 

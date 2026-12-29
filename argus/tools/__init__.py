@@ -101,3 +101,8 @@ def default_step(steps, observations):
     """Pas per defecte: la primera eina que encara no s'ha usat."""
     used = {s["eina"] for s in steps}
     return next(((n, {}) for n in TOOLS if n not in used), None)
+
+
+def before_end(steps):
+    """Les eines passives no tenen cap pas obligatori abans d'acabar."""
+    return None

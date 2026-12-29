@@ -59,6 +59,9 @@ def test_simulat():
     vistos = [{"open_ports": [22, 80]}]
     for dolent in ("80; rm -rf /", ["80; id"], ["-oN"], [True], [443], [], None):
         rebutja(active.check_service_scan, {"ports": dolent}, vistos)
+    ja = vistos + [{"services": [{"port": 22}]}]
+    assert active.check_service_scan({"ports": [22, 80]}, ja) == {"ports": [80]}
+    rebutja(active.check_service_scan, {"ports": [22]}, ja)
     rebutja(active.check_port_scan, {"abast": "--script=exploit"}, [])
     rebutja(active.check_http_port, {"port": "80"}, vistos)
 
@@ -68,12 +71,14 @@ def test_simulat():
     assert ordres == []
 
     # L'LLM tria bé, repeteix un pas, s'inventa un port i torna a repetir.
+    # Abans d'acabar, el codi l'obliga a mirar tots els ports.
     respostes = [eina("port_scan", abast="habituals"), eina("port_scan", abast="habituals"),
-                 eina("http_port", port=9999), eina("http_port", port=8080), '{"resum":"bo","propers_passos":["x"]}']
+                 eina("http_port", port=9999), eina("http_port", port=8080), '{"accio":"fi"}', '{"resum":"bo","propers_passos":["x"]}']
     llm.ask = lambda prompt, provider=None: respostes.pop(0)
     r = brain.run(WEB, active=True)
-    assert [s["origen"] for s in r["steps"]] == ["IA", "regla", "regla"], r["steps"]
-    assert cami(r) == ["port_scan", "service_scan", "http_port"]
+    assert [s["origen"] for s in r["steps"]] == ["IA", "regla", "regla", "regla"], r["steps"]
+    assert cami(r) == ["port_scan", "service_scan", "http_port", "port_scan"]
+    assert r["steps"][-1]["args"] == {"abast": "tots"}
     assert (r["summary"], r["next_steps"]) == ("bo", ["x"])
     assert not any("8.8.8.8" in o for o in ordres), "no s'han de seguir redireccions"
     md = report.render_md(r)
@@ -84,14 +89,36 @@ def test_simulat():
         raise llm.LLMError("HTTP 503")
     llm.ask = caigut
     r = brain.run(FITXERS, active=True)
-    assert cami(r) == ["port_scan", "service_scan"]
+    assert cami(r) == ["port_scan", "service_scan", "port_scan"]
     assert [f["title"] for f in r["findings"]] == ["Telnet actiu", "FTP sense xifrar"]
 
     # Un escaneig fallit és un error, no "cap port obert".
     bo, active._remote = active._remote, lambda c: b"<nmaprun></nmaprun>"
     r = brain.run(WEB, active=True)
     active._remote = bo
-    assert "tool_error" in r["observations"][0] and len(r["steps"]) == 1
+    assert all("tool_error" in o for o in r["observations"]) and len(r["steps"]) == 2
+
+    # Quan les regles ja no tenen res a fer, l'LLM pot corregir una proposta dolenta un sol cop.
+    prompts = []
+    respostes = [eina("port_scan", abast="tots"), eina("service_scan", ports=[21, 23, 445]),
+                 eina("service_scan", ports=[21]), eina("http_port", port=445), '{"accio":"fi"}', '{"resum":"bo"}']
+    llm.ask = lambda prompt, provider=None: prompts.append(prompt) or respostes.pop(0)
+    r = brain.run(FITXERS, active=True)
+    assert cami(r) == ["port_scan", "service_scan", "http_port"] and r["summary"] == "bo"
+    assert "ja s'han escanejat" in prompts[3] and "descartat" not in prompts[4]
+    llm.ask = caigut
+
+    # Límits: temps i passos. L'informe ha de dir que el recon ha quedat a mitges.
+    r = brain.run(WEB, active=True, max_seconds=0)
+    assert r["steps"] == [] and "temps" in r["stopped"]
+    r = brain.run(WEB, active=True, max_steps=1)
+    assert len(r["steps"]) == 1 and "aturat" in report.render_md(r)
+
+    # L'LLM rep l'abast autoritzat.
+    vistos = []
+    llm.ask = lambda prompt, provider=None: vistos.append(prompt) or '{"accio":"fi"}'
+    brain.run(WEB, active=True)
+    assert f"només {WEB}" in vistos[0]
     print("OK: actiu")
 
 
