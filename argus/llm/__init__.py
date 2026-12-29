@@ -35,6 +35,17 @@ def ask(prompt, provider=None):
     raise NotImplementedError(f"proveïdor '{provider}' encara no implementat (Capa 0 només Gemini)")
 
 
+def _quota(body):
+    """(segons d'espera que demana Gemini o None, quota diària esgotada?) d'un error 429."""
+    try:
+        details = json.loads(body)["error"]["details"]
+        delay = next((d["retryDelay"] for d in details if "retryDelay" in d), None)
+        ids = [v.get("quotaId", "") for d in details for v in d.get("violations", [])]
+        return delay and min(float(delay.rstrip("s")) + 1, 65), any("PerDay" in i for i in ids)
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None, False
+
+
 def _gemini(prompt, model="gemini-flash-lite-latest"):
     key = os.environ.get("GEMINI_API_KEY")
     if not key:
@@ -57,6 +68,12 @@ def _gemini(prompt, model="gemini-flash-lite-latest"):
             return "".join(p["text"] for p in parts if "text" in p and not p.get("thought"))
         except urllib.error.HTTPError as e:
             error, transitori = f"HTTP {e.code}", e.code == 429 or e.code >= 500
+            if e.code == 429:
+                delay, esgotada = _quota(e.read())
+                if esgotada:
+                    error, transitori = "quota diària esgotada", False
+                elif delay and wait is not None:
+                    wait = delay
         except OSError as e:  # inclou URLError i timeouts
             error, transitori = type(e).__name__, True
         except (KeyError, IndexError, ValueError):
