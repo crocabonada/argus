@@ -13,7 +13,8 @@ def _tags(record):
 
 def _email(obs):
     if obs["te_spf"] is False:
-        yield "medium", "Sense SPF", "cap registre v=spf1", \
+        # Sense MX el domini no rep correu i segurament tampoc n'envia: pesa menys.
+        yield "low" if obs.get("te_mx") is False else "medium", "Sense SPF", "cap registre v=spf1", \
             "No es declara quins servidors poden enviar correu en nom del domini."
     elif obs["te_spf"] and re.search(r"(^|\s)\+?all(\s|$)", obs["spf"], re.I):
         yield "high", "SPF permet qualsevol remitent", obs["spf"], \
@@ -37,6 +38,9 @@ def _email(obs):
 
 
 def _http(obs):
+    if obs.get("internal_ip"):
+        yield "info", "Nom públic que apunta a una adreça interna", \
+            f"{obs['host']} -> {obs['internal_ip']}", "Revela com és la xarxa interna."
     https_error = obs["errors"].get("https")
     url = obs.get("url", "")
     if https_error == "SSLError":
@@ -45,8 +49,8 @@ def _http(obs):
     elif https_error == "ConnectionError" and url.startswith("http://"):
         yield "medium", "Web sense HTTPS", url, "El trànsit viatja sense xifrar."
 
-    # Una pàgina d'error (WAF, 403, 500) no representa la configuració real.
-    if not url or obs["status"] >= 400:
+    # Una pàgina d'error (WAF, 403, 500) o d'un altre domini no representa la configuració de l'objectiu.
+    if not url or obs["status"] >= 400 or obs.get("external"):
         return
     headers = obs["headers"]
     csp = headers.get("Content-Security-Policy", "")
@@ -89,11 +93,14 @@ RULES = {"email_auth": _email, "http_fingerprint": _http, "http_port": _http, "s
 
 
 def extract(observations):
-    out = []
+    out, values = {}, {}
     for obs in observations:
         if "tool_error" in obs or obs.get("tool") not in RULES:
             continue
         for severity, title, value, note in RULES[obs["tool"]](obs):
-            out.append({"severity": severity, "title": title, "value": value,
-                        "note": note, "source": obs["tool"]})
-    return sorted(out, key=lambda f: SEVERITIES.index(f["severity"]))
+            # El mateix problema en diversos hosts o ports és una sola troballa.
+            key = (severity, title)
+            out.setdefault(key, {"severity": severity, "title": title, "note": note, "source": obs["tool"]})
+            values.setdefault(key, {})[value] = None  # dict: sense repetits i en ordre
+            out[key]["value"] = " · ".join(values[key])
+    return sorted(out.values(), key=lambda f: SEVERITIES.index(f["severity"]))

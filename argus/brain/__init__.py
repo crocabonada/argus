@@ -53,12 +53,12 @@ def run(target, provider=None, max_steps=None, active=False, max_seconds=MAX_SEC
     llm_error = None  # si l'LLM cau, s'acaba el recon sense ell i es diu a l'informe
     descripcions = "\n".join(f"- {n}: {t['desc']}" for n, t in toolset.TOOLS.items())
 
-    for _ in range(max_steps or (10 if active else 6)):
+    for _ in range(max_steps or 12):
         if time.monotonic() >= deadline:
             stopped = f"temps màxim ({max_seconds} s) esgotat"
             break
         default = toolset.default_step(steps, observations)
-        if default is None and (llm_error or not active):
+        if default is None and llm_error:
             break
         decision = {}
         if not llm_error:

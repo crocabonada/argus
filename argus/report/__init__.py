@@ -37,11 +37,17 @@ def render_md(result):
         lines += [f"| {s['port']}/{s['proto']} | {_cell(s['service'])}{'' if s['confirmed'] else ' (sense confirmar)'} | {_cell(s['version'])} |"
                   for s in result["services"]]
 
+    webs = [o for o in result["observations"] if o.get("url")]
+    if webs:
+        lines += ["", "## Webs visitades", "| Adreça | Estat | Acaba a | Títol |", "|---|---|---|---|"]
+        lines += [f"| {_cell(o.get('host') or o['url'])} | {o['status']} | {_cell(o.get('redirect') or o['url'])}"
+                  f"{' (extern)' if o.get('external') else ''} | {_cell(o.get('title', ''))} |" for o in webs]
+
     lines += ["", "## Camí seguit", "| Pas | Eina | Paràmetres | Qui ho decideix | Motiu |", "|---|---|---|---|---|"]
     lines += [f"| {i} | {s['eina']} | {_cell(json.dumps(s['args'], ensure_ascii=False))} | {s['origen']} | {_cell(s['motiu'])} |"
               for i, s in enumerate(result["steps"], 1)]
 
-    pendents = [f"- {o['tool']} ({k}): {v}" for o in result["observations"]
+    pendents = [f"- {o['tool']} {o.get('host') or ''} ({k}): {v}" for o in result["observations"]
                 for k, v in o.get("errors", {}).items()]
     pendents += [f"- {o['tool']}: {o['tool_error']}" for o in result["observations"]
                  if "tool_error" in o]
