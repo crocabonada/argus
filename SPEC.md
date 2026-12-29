@@ -39,6 +39,7 @@ argus/
   "summary": "<text raonat per l'LLM>",
   "next_steps": ["<suggeriment de l'LLM>"],
   "llm_error": null,
+  "stopped": null,
   "observations": ["<sortida crua de cada eina>"]
 }
 ```

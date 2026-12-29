@@ -37,6 +37,8 @@ nmap i curl s'executen en una Kali per SSH, no al teu equip. Cal:
 
 Si la IP no és a la llista, ARGUS no envia cap ordre. L'LLM només pot triar una eina i ports que ja s'han vist oberts; el codi valida la tria i construeix l'ordre. No es segueixen redireccions web.
 
+El recon no s'acaba sense haver mirat els 65535 ports, i no comença cap pas nou passats 30 minuts. Si s'atura abans d'acabar, l'informe ho diu.
+
 ## Què fa
 
 1. L'LLM tria la següent eina segons el que ja s'ha trobat. Passives: `dns`, `http_fingerprint` i `email_auth`. Actives: `port_scan`, `service_scan` i `http_port`. Si la tria no és vàlida, decideix una regla fixa, i l'informe indica qui ha decidit cada pas.
@@ -47,6 +49,19 @@ L'informe es desa a `out/` en JSON i Markdown. El que no s'ha pogut comprovar (p
 
 El recon "passiu" consulta el DNS públic i fa una visita web normal a l'objectiu; no escaneja ports. Les dades recollides s'envien a l'API de Gemini.
 
+## La IA aporta alguna cosa?
+
+`tests/bench_brain.py` compara Gemini amb unes regles fixes en 8 màquines inventades. A cada una hi ha un servei web que cal arribar a mirar. Resultats del 29/12/2026:
+
+| Tipus de màquina | Regles fixes | Gemini |
+|---|---|---|
+| Web normal, en un port alt o amb una pista cap a un altre port (4 màquines) | 4 de 4 màquines | 11 de 11 execucions |
+| Web que nmap etiqueta com un altre servei (4 màquines) | 0 de 4 màquines | 11 de 11 execucions |
+
+De 24 execucions de Gemini, 2 s'han descartat perquè l'API va fallar (HTTP 503).
+
+Limitacions: les màquines són simulades i senzilles, i les vam dissenyar nosaltres. Una regla que provés HTTP a tots els ports sense confirmar també resoldria el segon grup; la IA ho fa sense haver-la d'escriure.
+
 ## Tests
 
 ```bash
@@ -55,6 +70,7 @@ python tests/test_findings.py
 python tests/test_llm.py
 python tests/test_active.py             # màquines simulades
 python tests/test_active.py --gemini    # el mateix laboratori, amb decisions de Gemini
+python tests/bench_brain.py 3            # comparació de dalt (uns 10 minuts pel límit gratuït de Gemini)
 ```
 
 ## ⚠️ Avís legal
