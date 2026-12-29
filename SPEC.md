@@ -26,7 +26,7 @@ argus/
   targets/          # fitxer d'objectius AUTORITZATS per a l'escaneig actiu
 ```
 - **brain:** el bucle. L'LLM rep l'estat (què s'ha trobat) i decideix la propera acció d'una llista d'eines disponibles. Para quan no hi ha més passos útils o arriba a un límit.
-- **tools (MVP passiu):** `dns` (registres A/MX/NS/TXT), `whois`, `subdomains` (fonts públiques), `http_fingerprint` (capçaleres, tecnologies), `email_auth` (SPF/DMARC) → **reaprofitar la lògica de `ESCANER/escaner.py`**.
+- **tools (MVP passiu):** `dns` (registres A/MX/NS/TXT), `subdomains` (fonts públiques), `http_fingerprint` (capçaleres, tecnologies), `email_auth` (SPF/DMARC) → **reaprofitar la lògica de `ESCANER/escaner.py`**.
 - **tools (capa 1, actiu):** `port_scan`, `service_scan` i `http_port`, amb nmap i curl dins la Kali per SSH. El bucle i la clau de l'LLM queden fora de la VM.
 
 ## 4. Contracte de sortida (JSON)

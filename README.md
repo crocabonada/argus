@@ -41,13 +41,15 @@ El recon no s'acaba sense haver mirat els 65535 ports, i no comença cap pas nou
 
 ## Què fa
 
-1. L'LLM tria la següent eina segons el que ja s'ha trobat. Passives: `dns`, `http_fingerprint` i `email_auth`. Actives: `port_scan`, `service_scan` i `http_port`. Si la tria no és vàlida, decideix una regla fixa, i l'informe indica qui ha decidit cada pas.
+1. L'LLM tria la següent eina segons el que ja s'ha trobat. Passives: `dns`, `http_fingerprint`, `email_auth` i `subdomains`. Actives: `port_scan`, `service_scan` i `http_port`. Si la tria no és vàlida, decideix una regla fixa, i l'informe indica qui ha decidit cada pas.
 2. Regles fixes ([argus/findings.py](argus/findings.py)) converteixen les dades en troballes `high`, `medium`, `low` o `info`. La severitat no la decideix l'LLM.
 3. L'LLM redacta el resum i els propers passos.
 
 L'informe es desa a `out/` en JSON i Markdown. El que no s'ha pogut comprovar (per exemple, per un timeout) surt en un apartat propi i no compta com a troballa. Si l'LLM no respon, el recon acaba igualment i l'informe ho indica.
 
-El recon "passiu" consulta el DNS públic i fa una visita web normal a l'objectiu; no escaneja ports. Les dades recollides s'envien a l'API de Gemini.
+El recon "passiu" consulta el DNS públic, busca subdominis en fonts públiques i fa visites web normals al domini i, com a màxim, a 5 subdominis que tria l'LLM. No escaneja ports ni entra a adreces internes. Si una web redirigeix a un altre domini, l'informe la marca com a externa i no n'avalua la seguretat.
+
+El nom del domini s'envia a crt.sh i, si falla, a Cert Spotter i HackerTarget. Les dades recollides s'envien a l'API de Gemini.
 
 ## La IA aporta alguna cosa?
 
@@ -68,6 +70,7 @@ Limitacions: les màquines són simulades i senzilles, i les vam dissenyar nosal
 python tests/test_brain.py
 python tests/test_findings.py
 python tests/test_llm.py
+python tests/test_passive.py
 python tests/test_active.py             # màquines simulades
 python tests/test_active.py --gemini    # el mateix laboratori, amb decisions de Gemini
 python tests/bench_brain.py 3            # comparació de dalt (uns 10 minuts pel límit gratuït de Gemini)
