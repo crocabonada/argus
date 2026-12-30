@@ -73,6 +73,8 @@ _DB = ("low", "Base de dades accessible per xarxa", "Hauria d'acceptar només co
 _RSH = ("medium", "Accés remot antic sense xifrar", "Els serveis r* confien en l'adreça d'origen i no xifren.")
 RISKY = {
     "bindshell": ("high", "Consola remota oberta", "Dona accés al sistema sense autenticació."),
+    "distccd": ("high", "distcc accessible", "Permet executar ordres a qui hi arribi si no es limita l'accés."),
+    "drb": ("medium", "Ruby DRb accessible", "Sovint permet executar codi si no es limita l'accés."),
     "telnet": ("medium", "Telnet actiu", "Les credencials viatgen sense xifrar."),
     "login": _RSH, "shell": _RSH, "exec": _RSH,
     "ftp": ("low", "FTP sense xifrar", "Les credencials poden viatjar sense xifrar."),
@@ -89,7 +91,21 @@ def _services(obs):
             yield severity, title, f"{s['port']}/{s['proto']} {s['version'] or s['service']}", note
 
 
-RULES = {"email_auth": _email, "http_fingerprint": _http, "http_port": _http, "service_scan": _services}
+def _cves(obs):
+    for r in obs["results"]:
+        if not r["total"]:
+            continue
+        worst = max(c["score"] for c in r["top"])
+        exploited = any(c["exploited"] for c in r["top"])
+        severity = "high" if exploited or worst >= 9 else "medium" if worst >= 7 else "low"
+        ids = ", ".join(f"{c['id']} ({c['score']}{', explotada' if c['exploited'] else ''})" for c in r["top"])
+        more = r["total"] - len(r["top"])
+        yield severity, "Versió amb vulnerabilitats conegudes", \
+            f"{r['service']}: {ids}{f' i {more} més' if more else ''}", \
+            "Cal confirmar-ho: la distribució pot haver-les corregit sense canviar el número de versió."
+
+
+RULES = {"cve_lookup": _cves, "email_auth": _email, "http_fingerprint": _http, "http_port": _http, "service_scan": _services}
 
 
 def extract(observations):

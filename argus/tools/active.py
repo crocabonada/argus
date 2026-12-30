@@ -65,12 +65,14 @@ def service_scan(target, ports):
     services = []
     for p in _nmap(target, "-sV", "-p", ",".join(map(str, ports))):
         s = p.find("service")
+        cpe = next((c.text for c in p.iterfind("service/cpe") if (c.text or "").startswith("cpe:/a:")), None)
         s = {} if s is None else s.attrib
         services.append({
             "port": int(p.get("portid")), "proto": p.get("protocol"),
             "service": s.get("name", "desconegut")[:60],
             # text que controla l'objectiu: es retalla
             "version": " ".join(filter(None, (s.get("product"), s.get("version"))))[:120],
+            "cpe": cpe and cpe[:200],
             "tls": s.get("tunnel") == "ssl",
             "confirmed": s.get("method") == "probed",  # si no, nmap només ho dedueix del port
         })

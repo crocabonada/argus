@@ -43,19 +43,28 @@ El recon no s'acaba sense haver mirat els 65535 ports, i no comença cap pas nou
 
 1. L'LLM tria la següent eina segons el que ja s'ha trobat. Passives: `dns`, `http_fingerprint`, `email_auth` i `subdomains`. Actives: `port_scan`, `service_scan` i `http_port`. Si la tria no és vàlida, decideix una regla fixa, i l'informe indica qui ha decidit cada pas.
 2. Regles fixes ([argus/findings.py](argus/findings.py)) converteixen les dades en troballes `high`, `medium`, `low` o `info`. La severitat no la decideix l'LLM.
-3. L'LLM redacta el resum i els propers passos.
+3. En el recon actiu, busca a la [NVD](https://nvd.nist.gov/) les vulnerabilitats conegudes de cada versió exacta ([argus/vulns.py](argus/vulns.py)). Tampoc hi intervé l'LLM.
+4. L'LLM redacta el resum i els propers passos.
 
 L'informe es desa a `out/` en JSON i Markdown. El que no s'ha pogut comprovar (per exemple, per un timeout) surt en un apartat propi i no compta com a troballa. Si l'LLM no respon, el recon acaba igualment i l'informe ho indica.
 
 El recon "passiu" consulta el DNS públic, busca subdominis en fonts públiques i fa visites web normals al domini i, com a màxim, a 5 subdominis que tria l'LLM. No escaneja ports ni entra a adreces internes. Si una web redirigeix a un altre domini, l'informe la marca com a externa i no n'avalua la seguretat.
 
-El nom del domini s'envia a crt.sh i, si falla, a Cert Spotter i HackerTarget. Les dades recollides s'envien a l'API de Gemini.
+El nom del domini s'envia a crt.sh i, si falla, a Cert Spotter i HackerTarget. Les dades recollides s'envien a l'API de Gemini. A la NVD només se li envia el nom dels programes trobats, mai l'objectiu ni la versió.
 
 ### Prova real
 
-El 30/12/2026 ARGUS va enumerar una Metasploitable2 pròpia, en una xarxa virtual sense internet: 30 serveis en 3 minuts i mig, amb la consola oberta del port 1524 com a troballa més greu. [Informe complet](docs/exemple-metasploitable2.md).
+El 30/12/2026 ARGUS va enumerar una Metasploitable2 pròpia, en una xarxa virtual sense internet: 30 serveis en uns 4 minuts, amb la consola oberta del port 1524 com a troballa més greu. [Informe complet](docs/exemple-metasploitable2.md).
 
-Limitació que va mostrar: les severitats encara no tenen en compte les versions amb vulnerabilitats conegudes. Per exemple, vsftpd 2.3.4 surt com a `low` només perquè l'FTP no xifra.
+També va trobar la porta del darrere de vsftpd 2.3.4 (CVE-2011-2523) a partir de la versió.
+
+Limitacions de la cerca de vulnerabilitats:
+
+- Són **possibles**: la distribució pot haver-les corregit sense canviar el número de versió, o poden dependre d'una opció que no estigui activada. ARGUS no les prova.
+- Només funciona si nmap dona una versió exacta. A la prova, 6 dels 30 serveis. Els altres surten a "No s'ha pogut comprovar": UnrealIRCd i Samba, per exemple, són vulnerables en aquesta màquina i no es detecten per aquesta via.
+- Les que només afecten un altre sistema (per exemple, Apache a Windows) es llisten a part i no compten per a la severitat.
+
+This product uses the NVD API but is not endorsed or certified by the NVD.
 
 ## La IA aporta alguna cosa?
 
@@ -91,6 +100,7 @@ python tests/test_brain.py
 python tests/test_findings.py
 python tests/test_llm.py
 python tests/test_passive.py
+python tests/test_vulns.py
 python tests/test_active.py             # màquines simulades
 python tests/test_active.py --gemini    # el mateix laboratori, amb decisions de Gemini
 python tests/bench_brain.py 3            # comparació de dalt (uns 10 minuts pel límit gratuït de Gemini)

@@ -4,7 +4,7 @@ import json
 import re
 import time
 
-from argus import findings, llm, tools
+from argus import findings, llm, tools, vulns
 from argus.tools import active as active_tools
 
 
@@ -108,6 +108,10 @@ def run(target, provider=None, max_steps=None, active=False, max_seconds=MAX_SEC
     else:
         stopped = "màxim de passos assolit"
 
+    if any(o.get("services") for o in observations):
+        observations.append(vulns.lookup(observations))
+        steps.append({"eina": "cve_lookup", "args": {}, "origen": "regla",
+                      "motiu": "Buscar vulnerabilitats conegudes de les versions trobades"})
     found = findings.extract(observations)
     summary, next_steps = "", []
     if not llm_error:

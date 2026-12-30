@@ -21,6 +21,7 @@ argus/
   llm/              # capa agnòstica (avui: gemini)
   tools/            # wrappers d'eines: input -> output estructurat (dict). Una funció per eina.
   scope.py          # comprova targets/authorized.txt abans de cada ordre activa
+  vulns.py          # vulnerabilitats conegudes (NVD) de les versions trobades
   findings.py       # regles fixes: observacions -> troballes amb severitat
   report/           # genera JSON + informe Markdown
   targets/          # fitxer d'objectius AUTORITZATS per a l'escaneig actiu
@@ -43,7 +44,7 @@ argus/
   "observations": ["<sortida crua de cada eina>"]
 }
 ```
-També inclou `services` (port, protocol, servei, versió) i `steps` (eina, arguments, motiu i qui ho ha decidit: `IA` o `regla`).
+També inclou `services` (port, protocol, servei, versió, CPE) i `steps` (eina, arguments, motiu i qui ho ha decidit: `IA` o `regla`).
 
 ## 5. Regles de contenció i legal (dures)
 - **Passiu:** contra qualsevol objectiu (només info pública).
