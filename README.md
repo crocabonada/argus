@@ -4,7 +4,7 @@ Agent d'enumeració amb IA. Donat un objectiu (domini o IP autoritzada), **raona
 
 Forma part d'un projecte més gran (un agent que fa pentests de forma autònoma); ARGUS n'és el **mòdul d'enumeració**.
 
-> Estat: **en desenvolupament** (Capa 1: el recon actiu només s'ha provat amb màquines simulades). Vegeu [SPEC.md](SPEC.md) per a l'arquitectura i el pla.
+> Estat: **en desenvolupament** (Capa 1: recon passiu de dominis i actiu d'IP autoritzades). Vegeu [SPEC.md](SPEC.md) per a l'arquitectura i el pla.
 
 ## Instal·lació
 
@@ -32,7 +32,7 @@ python cli.py 10.10.10.10 --active    # recon actiu d'una IP autoritzada
 nmap i curl s'executen en una Kali per SSH, no al teu equip. Cal:
 
 1. Accés SSH a la Kali amb clau (sense contrasenya). No fa falta `sudo`.
-2. Afegir a `.env` `ARGUS_SSH_HOST=usuari@127.0.0.1` i `ARGUS_SSH_PORT=2222`.
+2. Afegir a `.env` `ARGUS_SSH_HOST=usuari@ip-de-la-kali` i `ARGUS_SSH_PORT=22`.
 3. Copiar `targets/authorized.example.txt` a `targets/authorized.txt` i posar-hi la IP, una per línia.
 
 Si la IP no és a la llista, ARGUS no envia cap ordre. L'LLM només pot triar una eina i ports que ja s'han vist oberts; el codi valida la tria i construeix l'ordre. No es segueixen redireccions web.
@@ -50,6 +50,12 @@ L'informe es desa a `out/` en JSON i Markdown. El que no s'ha pogut comprovar (p
 El recon "passiu" consulta el DNS públic, busca subdominis en fonts públiques i fa visites web normals al domini i, com a màxim, a 5 subdominis que tria l'LLM. No escaneja ports ni entra a adreces internes. Si una web redirigeix a un altre domini, l'informe la marca com a externa i no n'avalua la seguretat.
 
 El nom del domini s'envia a crt.sh i, si falla, a Cert Spotter i HackerTarget. Les dades recollides s'envien a l'API de Gemini.
+
+### Prova real
+
+El 30/12/2026 ARGUS va enumerar una Metasploitable2 pròpia, en una xarxa virtual sense internet: 30 serveis en 3 minuts i mig, amb la consola oberta del port 1524 com a troballa més greu. [Informe complet](docs/exemple-metasploitable2.md).
+
+Limitació que va mostrar: les severitats encara no tenen en compte les versions amb vulnerabilitats conegudes. Per exemple, vsftpd 2.3.4 surt com a `low` només perquè l'FTP no xifra.
 
 ## La IA aporta alguna cosa?
 
