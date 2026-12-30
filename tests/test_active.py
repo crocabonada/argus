@@ -65,7 +65,7 @@ def test_simulat():
     rebutja(active.check_port_scan, {"abast": "--script=exploit"}, [])
     rebutja(active.check_http_port, {"port": "80"}, vistos)
 
-    # Fora de la llista: cap ordre surt cap a la Kali.
+    # Fora de la llista: cap ordre surt per SSH.
     for nom, args in (("port_scan", ("habituals",)), ("service_scan", ([80],)), ("http_port", (80, "http"))):
         rebutja(active.TOOLS[nom]["fn"], "10.10.10.99", *args, error=scope.NotAuthorized)
     assert ordres == []

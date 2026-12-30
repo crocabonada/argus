@@ -29,10 +29,10 @@ python cli.py 10.10.10.10 --active    # recon actiu d'una IP autoritzada
 
 ### Recon actiu
 
-nmap i curl s'executen en una Kali per SSH, no al teu equip. Cal:
+nmap i curl s'executen en una màquina Linux a part, per SSH, no al teu equip. A les proves és una Debian mínima, sense internet i amb un tallafoc que només la deixa connectar al laboratori. Cal:
 
-1. Accés SSH a la Kali amb clau (sense contrasenya). No fa falta `sudo`.
-2. Afegir a `.env` `ARGUS_SSH_HOST=usuari@ip-de-la-kali` i `ARGUS_SSH_PORT=22`.
+1. Accés SSH a aquesta màquina amb clau (sense contrasenya), i que tingui nmap i curl. No fa falta `sudo`.
+2. Afegir a `.env` `ARGUS_SSH_HOST=usuari@ip-de-la-maquina` i `ARGUS_SSH_PORT=22`.
 3. Copiar `targets/authorized.example.txt` a `targets/authorized.txt` i posar-hi la IP, una per línia.
 
 Si la IP no és a la llista, ARGUS no envia cap ordre. L'LLM només pot triar una eina i ports que ja s'han vist oberts; el codi valida la tria i construeix l'ordre. No es segueixen redireccions web.

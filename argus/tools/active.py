@@ -1,4 +1,4 @@
-"""Eines actives (Capa 1): s'executen a la Kali per SSH, mai a Windows.
+"""Eines actives (Capa 1): s'executen en una màquina Linux a part, per SSH, mai a Windows.
 
 L'LLM només tria una eina i uns arguments. Cada `check` els valida i les ordres
 es construeixen aquí, amb valors ja comprovats.
@@ -25,12 +25,12 @@ def ssh_command():
     host = os.environ.get("ARGUS_SSH_HOST", "")
     port = os.environ.get("ARGUS_SSH_PORT", "22")
     if not host or host.startswith("-") or not port.isdigit():
-        raise ToolError("Falta ARGUS_SSH_HOST (usuari@host de la Kali) o ARGUS_SSH_PORT no és vàlid")
+        raise ToolError("Falta ARGUS_SSH_HOST (usuari@host de la màquina Linux) o ARGUS_SSH_PORT no és vàlid")
     return ["ssh", "-p", port, "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host]
 
 
 def _remote(command):
-    """Executa una ordre a la Kali. El `timeout` remot evita deixar-hi escanejos orfes."""
+    """Executa una ordre a la màquina Linux. El `timeout` remot evita deixar-hi escanejos orfes."""
     try:
         p = subprocess.run([*ssh_command(), f"timeout {TIMEOUT} {command}"],
                            capture_output=True, stdin=subprocess.DEVNULL, timeout=TIMEOUT + 30)
